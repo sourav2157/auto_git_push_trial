@@ -1,5 +1,4 @@
 @echo off
-setlocal EnableDelayedExpansion
 title Git Push Step-by-Step Manager
 color 0A
 
@@ -60,15 +59,15 @@ echo.
 
 :GET_BRANCH
 echo ----------------------------------------------------------------
-echo [STAGE 2/3] Branch Selection[cite: 1]
-set /p "TARGET_BRANCH=Enter branch name (Press ENTER for 'master'): "[cite: 1]
-if "%TARGET_BRANCH%"=="" set "TARGET_BRANCH=master"[cite: 1]
-echo Branch set to: %TARGET_BRANCH%[cite: 1]
+echo [STAGE 2/3] Branch Selection
+set /p "TARGET_BRANCH=Enter branch name (Press ENTER for 'master'): "
+if "%TARGET_BRANCH%"=="" set "TARGET_BRANCH=master"
+echo Branch set to: %TARGET_BRANCH%
 echo.
 
 :GET_MSG
 echo ----------------------------------------------------------------
-echo [STAGE 3/3] Commit Message[cite: 1]
+echo [STAGE 3/3] Commit Message
 set /p "CUSTOM_MSG=Enter commit message (Press ENTER for 'Code Update'): "
 if "%CUSTOM_MSG%"=="" set "CUSTOM_MSG=Code Update"
 
@@ -82,26 +81,27 @@ echo.
 echo ================================================================
 echo Setup complete. Options at each step: [Y]es / [N]o / [C]ustom CMD
 echo ================================================================
-pause[cite: 1]
+pause
 
 :: ==========================================
 :: STEP 1: GIT INIT
 :: ==========================================
 :STEP_INIT
 cls
-echo [STEP 1] Git Initialization[cite: 1]
-echo Command: git init[cite: 1]
+echo [STEP 1] Git Initialization
+echo Forward Command : git init
+echo Undo / Reverse  : rmdir /s /q .git
 echo.
 set "RUN_INIT="
-set /p "RUN_INIT=Initialize Git in '%cd%'? (Y/N/C): "
+set /p "RUN_INIT=Initialize Git in current directory? (Y/N/C): "
 if /i "%RUN_INIT%"=="C" (
     call :RUN_CUSTOM_CMD
     goto STEP_INIT
 )
 if /i "%RUN_INIT%"=="Y" (
-    git init[cite: 1]
+    git init
 ) else (
-    echo [SKIPPED] git init[cite: 1]
+    echo [SKIPPED] git init
 )
 echo.
 
@@ -110,31 +110,33 @@ echo.
 :: ==========================================
 :STEP_REMOTE
 echo ----------------------------------------------------------------
-echo [STEP 2] Configure Remote URL[cite: 1]
-echo Command: git remote add origin %TARGET_URL%[cite: 1]
+echo [STEP 2] Configure Remote URL
+echo Forward Command : git remote add origin %TARGET_URL%
+echo Undo / Reverse  : git remote remove origin
 echo.
 set "RUN_REMOTE="
-set /p "RUN_REMOTE=Set remote origin to '%TARGET_URL%'? (Y/N/C): "
+set /p "RUN_REMOTE=Set remote origin to target URL? (Y/N/C): "
 if /i "%RUN_REMOTE%"=="C" (
     call :RUN_CUSTOM_CMD
     goto STEP_REMOTE
 )
 if /i "%RUN_REMOTE%"=="Y" (
-    git remote remove origin >nul 2>&1[cite: 1]
-    git remote add origin %TARGET_URL%[cite: 1]
-    echo Remote configured successfully.[cite: 1]
+    git remote remove origin >nul 2>&1
+    git remote add origin %TARGET_URL%
+    echo Remote configured successfully.
 ) else (
-    echo [SKIPPED] remote setup[cite: 1]
+    echo [SKIPPED] remote setup
 )
 echo.
 
 :: ==========================================
-:: STEP 3: GIT ADD (EXCLUDING BAT FILE)
+:: STEP 3: GIT ADD & FILE LIST DISPLAY
 :: ==========================================
 :STEP_ADD
 echo ----------------------------------------------------------------
-echo [STEP 3] Stage All Files (Auto-excluding %SCRIPT_NAME%)
-echo Command: git add .
+echo [STEP 3] Stage All Files (Auto-excluding script)
+echo Forward Command : git add .
+echo Undo / Reverse  : git restore --staged .  (or git reset)
 echo.
 set "RUN_ADD="
 set /p "RUN_ADD=Stage all modified/new files? (Y/N/C): "
@@ -142,16 +144,25 @@ if /i "%RUN_ADD%"=="C" (
     call :RUN_CUSTOM_CMD
     goto STEP_ADD
 )
-if /i "%RUN_ADD%"=="Y" (
-    findstr /x /c:"%SCRIPT_NAME%" .gitignore >nul 2>&1
-    if !ERRORLEVEL! neq 0 (
-        echo %SCRIPT_NAME%>> .gitignore
-    )
-    git add .[cite: 1]
-    echo Files staged (Script '%SCRIPT_NAME%' ignored by .gitignore).
-) else (
-    echo [SKIPPED] git add[cite: 1]
+if /i not "%RUN_ADD%"=="Y" (
+    echo [SKIPPED] git add
+    goto STEP_COMMIT
 )
+
+:: Append to gitignore safely
+if not exist ".gitignore" (
+    echo %SCRIPT_NAME%> .gitignore
+) else (
+    findstr /i "%SCRIPT_NAME%" .gitignore >nul 2>&1 || echo %SCRIPT_NAME%>> .gitignore
+)
+
+git add .
+echo.
+echo ================================================================
+echo STAGED FILES READY FOR COMMIT:
+echo ================================================================
+git status --short
+echo ================================================================
 echo.
 
 :: ==========================================
@@ -159,8 +170,9 @@ echo.
 :: ==========================================
 :STEP_COMMIT
 echo ----------------------------------------------------------------
-echo [STEP 4] Commit Changes[cite: 1]
-echo Command: git commit -m "%FINAL_MSG%"
+echo [STEP 4] Commit Changes
+echo Forward Command : git commit -m "%FINAL_MSG%"
+echo Undo / Reverse  : git reset --soft HEAD~1
 echo.
 set "RUN_COMMIT="
 set /p "RUN_COMMIT=Commit staged files? (Y/N/C): "
@@ -171,7 +183,7 @@ if /i "%RUN_COMMIT%"=="C" (
 if /i "%RUN_COMMIT%"=="Y" (
     git commit -m "%FINAL_MSG%"
 ) else (
-    echo [SKIPPED] git commit[cite: 1]
+    echo [SKIPPED] git commit
 )
 echo.
 
@@ -180,8 +192,9 @@ echo.
 :: ==========================================
 :STEP_BRANCH
 echo ----------------------------------------------------------------
-echo [STEP 5] Set Branch Name[cite: 1]
-echo Command: git branch -M %TARGET_BRANCH%[cite: 1]
+echo [STEP 5] Set Branch Name
+echo Forward Command : git branch -M %TARGET_BRANCH%
+echo Undo / Reverse  : git branch -m %TARGET_BRANCH% old-branch-name
 echo.
 set "RUN_BRANCH="
 set /p "RUN_BRANCH=Rename/set active branch to '%TARGET_BRANCH%'? (Y/N/C): "
@@ -190,9 +203,9 @@ if /i "%RUN_BRANCH%"=="C" (
     goto STEP_BRANCH
 )
 if /i "%RUN_BRANCH%"=="Y" (
-    git branch -M %TARGET_BRANCH%[cite: 1]
+    git branch -M %TARGET_BRANCH%
 ) else (
-    echo [SKIPPED] branch configuration[cite: 1]
+    echo [SKIPPED] branch configuration
 )
 echo.
 
@@ -201,8 +214,9 @@ echo.
 :: ==========================================
 :STEP_PUSH
 echo ----------------------------------------------------------------
-echo [STEP 6] Push to Remote Server[cite: 1]
-echo Command: git push -u origin %TARGET_BRANCH%[cite: 1]
+echo [STEP 6] Push to Remote Server
+echo Forward Command : git push -u origin %TARGET_BRANCH%
+echo Undo / Reverse  : git push origin --delete %TARGET_BRANCH%
 echo.
 set "RUN_PUSH="
 set /p "RUN_PUSH=Execute git push to origin/%TARGET_BRANCH%? (Y/N/C): "
@@ -212,27 +226,27 @@ if /i "%RUN_PUSH%"=="C" (
 )
 if /i "%RUN_PUSH%"=="Y" (
     echo.
-    echo [*] Pushing changes... (Enter credentials if prompted)[cite: 1]
+    echo [*] Pushing changes... (Enter credentials if prompted)
     echo.
-    git push -u origin %TARGET_BRANCH%[cite: 1]
+    git push -u origin %TARGET_BRANCH%
     
     echo.
-    if %ERRORLEVEL% equ 0 (
-        echo ================================================================[cite: 1]
-        echo                     PUSH SUCCESSFUL                            [cite: 1]
-        echo ================================================================[cite: 1]
+    if errorlevel 1 (
+        echo ================================================================
+        echo                       PUSH FAILED                               
+        echo Verify your remote branch, permissions, and network connection.
+        echo ================================================================
     ) else (
-        echo ================================================================[cite: 1]
-        echo                       PUSH FAILED                              [cite: 1]
-        echo Verify your remote branch, permissions, and network connection.[cite: 1]
-        echo ================================================================[cite: 1]
+        echo ================================================================
+        echo                     PUSH SUCCESSFUL                             
+        echo ================================================================
     )
 ) else (
-    echo [SKIPPED] git push[cite: 1]
+    echo [SKIPPED] git push
 )
 
 echo.
-pause[cite: 1]
+pause
 exit /b
 
 :: ==========================================
@@ -244,7 +258,7 @@ echo ================================================================
 echo                    CUSTOM COMMAND CONSOLE                       
 echo ================================================================
 echo Working Directory: %cd%
-echo Type any Git or shell command (e.g. git status, git pull, git diff).
+echo Type any Git or shell command (e.g. git status, git restore --staged ., git reset).
 echo Type 'exit' or press ENTER on an empty line to return to the wizard.
 echo ================================================================
 echo.
