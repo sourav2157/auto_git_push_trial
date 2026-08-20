@@ -1,0 +1,30 @@
+System & Environment Prerequisites
+
+Operating System: Windows 7, 8, 10, or 11.
+
+Network Access: An active internet connection or internal corporate network/VPN access to reach github.com or git.etranssolutions.com.
+
+Hardware: Any active Wi-Fi or Ethernet adapter (used to generate the audit MAC address).
+
+Software Installation (Only 1 Tool Required)
+
+Download Git for Windows: Download the installer from the official site: [https://git-scm.com/download/win](https://git-scm.com/download/win).
+
+Recommended Install Directory: Leave the default path (usually C:\Program Files\Git).
+
+Crucial Installer Option: On the step labeled "Adjusting your PATH environment", select:
+
+Git from the command line and also from 3rd-party software
+(This allows Windows and the batch script to locate git and ssh-keygen automatically).
+
+Account & Access Prerequisites
+
+Platform Account: An active user account on GitHub.com or git.etranssolutions.com.
+
+Repository Permissions: "Write", "Developer", or "Maintainer" access on the target project repository.
+
+Web Browser: Any modern browser (Chrome, Edge, Firefox) to sign in and save the SSH key during the one-time setup.
+
+Local Folder Setup
+
+Place the batch script (git_smart_push.bat) directly in the root directory of the project folder you intend to upload or sync.

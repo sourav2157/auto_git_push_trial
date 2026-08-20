@@ -1,0 +1,198 @@
+@echo off
+setlocal EnableDelayedExpansion
+title Smart Git Push Wizard (SSH Auto-Setup)
+color 0B
+
+cd /d "%~dp0"
+set "SCRIPT_NAME=%~nx0"
+
+:: ==========================================
+:: 1. PROMPT FOR REPOSITORY URL
+:: ==========================================
+:GET_SSH_URL
+cls
+echo ================================================================
+echo                    SMART GIT PUSH WIZARD                        
+echo ================================================================
+echo.
+echo Paste your SSH or HTTPS repository link:
+echo  * GitHub SSH    : git@github.com:sourav2157/auto_git_push_trial.git
+echo  * Corporate SSH : git@git.etranssolutions.com:eTrans/Vectra-R303.git
+echo.
+
+set "RAW_URL="
+set /p "RAW_URL=Enter Repository URL: "
+
+if "%RAW_URL%"=="" (
+    echo.
+    echo [ERROR] Repository URL cannot be empty!
+    timeout /t 2 >nul
+    goto GET_SSH_URL
+)
+
+:: Clean & Auto-convert URLs natively (No crashing pipes)
+set "TARGET_URL=%RAW_URL%"
+set "TARGET_URL=%TARGET_URL:https://git.etranssolutions.com/=git@git.etranssolutions.com:%"
+set "TARGET_URL=%TARGET_URL:https://github.com/=git@github.com:%"
+
+echo.
+echo Target URL set to: %TARGET_URL%
+echo.
+
+:: ==========================================
+:: 2. USER PROFILE CONFIGURATION
+:: ==========================================
+set "GIT_USER="
+set "GIT_EMAIL="
+for /f "delims=" %%i in ('git config --global user.name 2^>nul') do set "GIT_USER=%%i"
+for /f "delims=" %%i in ('git config --global user.email 2^>nul') do set "GIT_EMAIL=%%i"
+
+if "%GIT_USER%"=="" (
+    echo ----------------------------------------------------------------
+    echo Git user profile is missing on this machine.
+    set /p "GIT_USER=Enter your Full Name (e.g. Sourav Mondal): "
+    set /p "GIT_EMAIL=Enter your Work Email Address: "
+    git config --global user.name "%GIT_USER%"
+    git config --global user.email "%GIT_EMAIL%"
+    echo [*] Profile saved globally.
+    echo.
+)
+
+:: ==========================================
+:: 3. AUTO-SETUP SSH KEY IF MISSING
+:: ==========================================
+set "SSH_DIR=%USERPROFILE%\.ssh"
+set "KEY_FILE=%SSH_DIR%\id_ed25519"
+
+if not exist "%KEY_FILE%.pub" (
+    cls
+    color 0E
+    echo ================================================================
+    echo           FIRST-TIME SETUP: GENERATING PC SSH KEY               
+    echo ================================================================
+    echo Generating cryptographic SSH key for passwordless access...
+    if not exist "%SSH_DIR%" mkdir "%SSH_DIR%"
+    
+    ssh-keygen -t ed25519 -C "%GIT_EMAIL%" -f "%KEY_FILE%" -N ""
+    
+    if exist "%KEY_FILE%.pub" (
+        clip < "%KEY_FILE%.pub"
+        cls
+        color 0A
+        echo ================================================================
+        echo            SSH KEY GENERATED ^& COPIED TO CLIPBOARD!             
+        echo ================================================================
+        echo.
+        type "%KEY_FILE%.pub"
+        echo.
+        echo ================================================================
+        echo WHAT TO DO NOW:
+        echo  1. The key above is ALREADY copied to your clipboard (Ctrl + V).
+        echo  2. Select your platform below to open the SSH settings page.
+        echo  3. Click "Add Key" / "New SSH Key", paste (Ctrl + V), and save.
+        echo ================================================================
+        echo.
+        echo  1. eTrans Corporate Git (git.etranssolutions.com)
+        echo  2. GitHub.com
+        echo  3. Already added / Skip
+        echo.
+        set /p "PLAT_CHOICE=Select platform (1-3): "
+        if "%PLAT_CHOICE%"=="1" start https://git.etranssolutions.com/user/settings/keys
+        if "%PLAT_CHOICE%"=="2" start https://github.com/settings/ssh/new
+        echo.
+        echo Once you have saved the key on the website, press any key to continue.
+        pause >nul
+    )
+)
+
+:: ==========================================
+:: 4. SYSTEM & HARDWARE METADATA (NATIVE)
+:: ==========================================
+cls
+color 0B
+set "SYS_DEVICE=%COMPUTERNAME%"
+set "SYS_DATE=%date%"
+set "SYS_TIME=%time:~0,8%"
+
+:: Clean MAC address query without breaking strings
+set "SYS_MAC=N/A"
+for /f "tokens=1 delims= " %%A in ('getmac /nh 2^>nul') do (
+    if not "%%A"=="" if "%SYS_MAC%"=="N/A" set "SYS_MAC=%%A"
+)
+
+echo ================================================================
+echo                    READY TO INITIALIZE ^& PUSH                  
+echo ================================================================
+echo Author            : %GIT_USER% ^<%GIT_EMAIL%^>
+echo Target Remote URL : %TARGET_URL%
+echo Project Path      : %cd%
+echo Machine / MAC     : %SYS_DEVICE% (%SYS_MAC%)
+echo Timestamp         : %SYS_DATE% %SYS_TIME%
+echo ----------------------------------------------------------------
+echo.
+
+set "TARGET_BRANCH="
+set /p "TARGET_BRANCH=Enter branch name (Press ENTER for 'master'): "
+if "%TARGET_BRANCH%"=="" set "TARGET_BRANCH=master"
+
+set "CUSTOM_MSG="
+set /p "CUSTOM_MSG=Enter commit message (Press ENTER for 'Code Update'): "
+if "%CUSTOM_MSG%"=="" set "CUSTOM_MSG=Code Update"
+
+set "TARGET_MSG=%CUSTOM_MSG% - %SYS_DATE% %SYS_TIME% - Author: %GIT_USER% - Host: %SYS_DEVICE% - MAC: %SYS_MAC%"
+
+echo.
+echo Final Commit Tag:
+echo "%TARGET_MSG%"
+echo.
+
+:: ==========================================
+:: 5. AUTOMATED EXECUTION PIPELINE
+:: ==========================================
+echo [*] Initializing local git repository...
+if not exist ".git" git init >nul 2>&1
+
+echo [*] Linking target SSH remote...
+git remote remove origin >nul 2>&1
+git remote add origin %TARGET_URL%
+
+echo [*] Excluding manager script from git tracking...
+echo %SCRIPT_NAME%>> .gitignore
+
+echo [*] Staging all files...
+git add .
+git restore --staged "%SCRIPT_NAME%" >nul 2>&1 || git reset HEAD "%SCRIPT_NAME%" >nul 2>&1
+
+echo [*] Committing code...
+git commit -m "%TARGET_MSG%" >nul 2>&1
+
+echo [*] Setting branch to '%TARGET_BRANCH%'...
+git branch -M %TARGET_BRANCH% >nul 2>&1
+
+echo [*] Pushing via SSH...
+echo.
+git push -u origin %TARGET_BRANCH%
+
+if %ERRORLEVEL% equ 0 (
+    color 0A
+    echo.
+    echo ================================================================
+    echo                     PUSH SUCCESSFUL (SSH)                       
+    echo ================================================================
+) else (
+    color 0C
+    echo.
+    echo ================================================================
+    echo                          PUSH FAILED                            
+    echo ================================================================
+    echo Check:
+    echo  1. Did you add the SSH key to your Git account web settings?
+    echo  2. Do you have permission to push to this repository?
+    echo  3. Try running in terminal: ssh -T git@git.etranssolutions.com
+    echo ================================================================
+)
+
+echo.
+echo Press any key to close.
+pause >nul
+exit /b
